@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Dipol Smooth Field</title>
+
+  <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+</head>
+
+<body style="margin:0; overflow:hidden;">
+
+<a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;">
+
+  <a-marker preset="hiro">
+
+    <a-sphere position="-1 0 0" radius="0.12" color="red"></a-sphere>
+    <a-sphere position="1 0 0" radius="0.12" color="blue"></a-sphere>
+
+    <a-entity id="field"></a-entity>
+
+  </a-marker>
+
+  <a-entity camera></a-entity>
+
+</a-scene>
+
+<script>
+
+const field = document.querySelector("#field");
+
+const charges = [
+  {x:-1,y:0,z:0,q: 1},
+  {x: 1,y:0,z:0,q:-1}
+];
+
+function E(x,y,z){
+
+  let Ex=0,Ey=0,Ez=0;
+
+  charges.forEach(c=>{
+
+    let dx=x-c.x;
+    let dy=y-c.y;
+    let dz=z-c.z;
+
+    let r=Math.sqrt(dx*dx+dy*dy+dz*dz)+0.01;
+
+    Ex+=c.q*dx/(r*r*r);
+    Ey+=c.q*dy/(r*r*r);
+    Ez+=c.q*dz/(r*r*r);
+  });
+
+  return {Ex,Ey,Ez};
+}
+
+// 🔥 KOPUKLUĞU AZALTAN TRACE
+function trace(x0,y0,z0){
+
+  let x=x0,y=y0,z=z0;
+
+  let buffer = []; // 🔥 noktaları biriktir
+
+  for(let i=0;i<80;i++){
+
+    let f=E(x,y,z);
+
+    let mag=Math.sqrt(f.Ex*f.Ex+f.Ey*f.Ey+f.Ez*f.Ez);
+    if(mag<0.0001) break;
+
+    let step=0.018;
+
+    let nx=x + f.Ex/mag*step;
+    let ny=y + f.Ey/mag*step;
+    let nz=z + f.Ez/mag*step;
+
+    // − yüke yapıştır
+    for(let c of charges){
+      let d=Math.sqrt((nx-c.x)**2+(ny-c.y)**2+(nz-c.z)**2);
+      if(c.q<0 && d<0.15){
+        nx=c.x; ny=c.y; nz=c.z;
+      }
+    }
+
+    buffer.push({x:nx,y:ny,z:nz});
+
+    x=nx;y=ny;z=nz;
+  }
+
+  // 🔥 HER 3 NOKTAYI BİRLEŞTİR → KOPUKLUK AZALIR
+  for(let i=1;i<buffer.length;i+=2){
+
+    let a = buffer[i-1];
+    let b = buffer[i];
+
+    let line=document.createElement("a-entity");
+
+    line.setAttribute("line",{
+      start:`${a.x} ${a.y} ${a.z}`,
+      end:`${b.x} ${b.y} ${b.z}`,
+      color:"white"
+    });
+
+    field.appendChild(line);
+  }
+}
+
+// + yük çıkış
+for(let i=0;i<20;i++){
+
+  let t=Math.random()*Math.PI*2;
+  let p=(Math.random()-0.5)*Math.PI;
+
+  let r=0.22;
+
+  trace(
+    -1 + r*Math.cos(p)*Math.cos(t),
+     0 + r*Math.sin(p),
+     0 + r*Math.cos(p)*Math.sin(t)
+  );
+}
+
+// − yük giriş
+for(let i=0;i<20;i++){
+
+  trace(
+    (Math.random()*2-1)*1.2,
+    (Math.random()*2-1)*1.0,
+    (Math.random()*2-1)*1.0
+  );
+}
+
+</script>
+
+</body>
+</html>
